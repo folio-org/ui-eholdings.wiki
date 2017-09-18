@@ -1,5 +1,3 @@
-# Redux Reducers & Epics
-
 ## Ducks
 If you're not familiar with redux "ducks" [do some googling](http://lmgtfy.com/?q=redux+ducks).
 
