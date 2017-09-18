@@ -1,5 +1,5 @@
 ## Ducks
-If you're not familiar with redux "ducks" [do some googling](http://lmgtfy.com/?q=redux+ducks).
+If you're not familiar with redux "ducks" [do some googling](https://www.google.com/search?q=redux+ducks).
 
 **TLDR**; _Most_ of the time when I reference a reducer, I also need to reference the action types, action creators, and other redux-things at the same time. So it make little sense to include them in multiple files when you can just use a single file and import them all at once.
 
