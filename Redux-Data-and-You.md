@@ -123,6 +123,11 @@ dispatch(Vendor.queryRelated(id, 'packages'));
 
 To retrieve the proper records from the store when making a `query` request, you must tell the resolver about the query params used to make the request. This is so the resolver can return the right records from the store that the request responded with.
 
+### Collections
+Collections are just collections of models. A `Collection` object has some handy properties to determine the status of it's models: `isLoaded`, `isLoading`, `length`, and `request` (the last request made for this collection).
+
+Collections also define a `map()` method to map over it's models. When a resource defines a `hasMany` relationship, the property of that model will return a Collection of related resources (see the example below for `vendor.packages`).
+
 ## Hooking it all up
 Once you define the model for a resource type, you must register it with the resolver so it can reliably look up the models for specific resource types later. The resolver provides a static method to register a single model:
 
