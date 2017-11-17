@@ -119,9 +119,15 @@ dispatch(Vendor.query({ q: 'ebsco' }));
 dispatch(Vendor.queryRelated(id, 'packages'));
 // => dispatches an action to request `packages` which are related to the specific 
 // `vendors` resource via the vendor id and the relationship key
+
+dispatch(Vendor.save(vendor));
+// => dispatches an action to send an update request to the server; the payload must be
+// a model of the same type
 ```
 
 To retrieve the proper records from the store when making a `query` request, you must tell the resolver about the query params used to make the request. This is so the resolver can return the right records from the store that the request responded with.
+
+You can update a record by directly setting its model attributes and using it as the argument to the `save` action. This action simply transforms the model back into a JSON API payload with the new attributes. In the future, this action could just call `model.serialize()` to serialize it's own payload.
 
 ### Collections
 Collections are just collections of models. A `Collection` object has some handy properties to determine the status of it's models: `isLoaded`, `isLoading`, `length`, and `request` (the last request made for this collection).
