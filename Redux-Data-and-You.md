@@ -38,11 +38,11 @@ So, how do we make requests and retrieve records from the store? Before, along w
 Now, that isn't the case anymore. Making the requests still happens in action creators, but now those action creators are specific to a resource type and defined by extending a `Model` class. To retrieve these requested records from the data store, you could just reach into the resource type hash and pluck out your record(s), but then you'll have to find the request that goes with it, along with any relationship data as well. Instead, the `Resolver` can look up records based on the resource type and request parameters used to fetch said record, _and_ it can look up any related resources as well (provided you defined and registered your `Model` properly).
 
 ## The Resolver
-The Resolver is responsible for looking up data from the _current state_. In order for the resolver to stay up-to-date with the latest changes, you should create a new resolver _any time the data state changes_. That means doing the following when you map state to props in your connected components:
+The Resolver is responsible for looking up data from the _current state_. In order for the resolver to stay up-to-date with the latest changes, you should create a new resolver _any time the data state changes_. The `createResolver` function will provide the resolver with the model classes it needs. You should never use `new Resolver(state, models)` directly. All of this means doing the following when you map state to props in your connected components:
 
 ```javascript
 const mapStateToProps = (state) => ({
-  resolver: new Resolver(state.eholdings.data)
+  resolver: createResolver(state.eholdings.data)
 });
 ```
 
@@ -67,42 +67,44 @@ let vendors = resolver.query('vendors', { q: 'ebsco' });
 ### Models
 To request resources and look up records using the resolver, you must define a `Model` for the type of resource you are requesting. A model is responsible for providing the data from the record along with data related to the state of the record (`isLoading`, `isLoaded`, `isSaving`, etc). A model also provides the last request made for the record via the `request` property; of which defines `isPending`, `isResolved`, `isRejected`, and `errors`. When a record is saved (updated), you may also access the `update` property. Which is the request object created specifically for sending the PUT request made during the update.
 
-Models have **4** important _static_ properties you must define in order for the resolver to properly look up records and map attributes and relationships.
+Models are created via a `model` decorator. The class you decorate will provide the default attributes and relationship definitions. The decorator also takes an optional configuration allowing you to customize the default type and path inferred during the model class creation.
 
 ```javascript
-class Vendor extends Model {
+import { model, hasMany, belongsTo } from './model';
+
+@model({
   // This is the model's resource type. It is used to look up this model 
   // when retrieving records and it should match the `type` returned from 
-  // the JSON API resource.
-  static type = 'vendors';
+  // the JSON API resource. By default, this becomes the lowercase, 
+  // pluralized form of the decorated class name.
+  type: 'vendors',
 
   // This is the path used when requesting records of this type. When 
   // requesting multiple records, query params are added. When requesting 
   // a single record, the ID is appended. When requesting related resources 
   // for a record, the ID is appended along with the related resource's 
   // relationship key. By default this is simply `/${this.type}`.
-  static path = '/eholdings/jsonapi/vendors';
-
+  path: '/eholdings/jsonapi/vendors'
+})
+class Vendor {
   // Attributes that will be mapped to properties of the model instance. 
   // If an attribute is not specified here it will not be present on the model 
   // returned by the resolver. The values of these attributes become the 
   // default values when the record has not been loaded, or the loaded record 
   // does not include the attribute itself.
-  static attributes = {
-    name: '',
-    packagesSelected: 0,
-    packagesTotal: 0
-  };
+  name: '',
+  packagesSelected: 0,
+  packagesTotal: 0,
 
   // Relationships defined in the `relationships` key of the returned JSON API 
-  // resource. The values of these static relationships determine the type of
-  // relationship this resource has with another. If the resource type differs
-  // from the relationship key, a string may be used in place of the boolean
+  // resource. The only argument to these relationship helpers determine the type
+  // of relationship this resource has with another. If the resource type differs
+  // from the relationship key, a string may be given to the helper functions
   // for `hasMany` and `belongsTo` to indicate the actual resource type.
-  static relationships = {
-    packages: { hasMany: true }
-    // for a package that specifies a vendor relationship you might do:
-    // vendor: { belongsTo: 'vendors' }
+  packages: hasMany(),
+
+  // for a package that specifies a vendor relationship you might do:
+  // vendor: belongsTo('vendors')
   };
 }
 ```
@@ -127,7 +129,7 @@ dispatch(Vendor.save(vendor));
 
 To retrieve the proper records from the store when making a `query` request, you must tell the resolver about the query params used to make the request. This is so the resolver can return the right records from the store that the request responded with.
 
-You can update a record by directly setting its model attributes and using it as the argument to the `save` action. This action simply transforms the model back into a JSON API payload with the new attributes. In the future, this action could just call `model.serialize()` to serialize it's own payload.
+You can update a record by directly setting its model attributes and using it as the argument to the `save` action. This action simply transforms the model back into a JSON API payload with the new attributes via the model's `serialize` method.
 
 ### Collections
 Collections are just collections of models. A `Collection` object has some handy properties to determine the status of it's models: `isLoaded`, `isLoading`, `length`, and `request` (the last request made for this collection).
@@ -135,19 +137,14 @@ Collections are just collections of models. A `Collection` object has some handy
 Collections also define a `map()` method to map over it's models. When a resource defines a `hasMany` relationship, the property of that model will return a Collection of related resources (see the example below for `vendor.packages`).
 
 ## Hooking it all up
-Once you define the model for a resource type, you must register it with the resolver so it can reliably look up the models for specific resource types later. The resolver provides a static method to register a single model:
+Once you define the model for a resource type, you must pass that model to the resolver constructor so it can reliably look up the models for specific resource types later. There is a helper function found in `redux/index.js` called `createResolver` that automatically supplies the current app models. If you add a new model, you must pass it in here along with the other models.
 
-```javascript
-Resolver.register(Vendor)
-// => registers the `vendors` type with the `Vendor` model
-```
-
-Once you have defined and registered your model, you simply need to connect the right pieces in your connected components:
+Once you have defined some models, you simply need to connect the right pieces in your connected components:
 
 ```javascript
 export default connect(
   ({ eholdings: { data } }, { match }) => ({
-    vendor: new Resolver(data).find('vendors', match.params.vendorId)
+    vendor: createResolver(data).find('vendors', match.params.vendorId)
   }), {
     getVendor: (id) => Vendor.find(id, { include: 'packages' })
   }
